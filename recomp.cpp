@@ -545,7 +545,7 @@ uint32_t jump_table_target(Insn& insn, uint32_t case_index) {
     assert(insn.jtbl_addr != 0);
 
     uint32_t case_addr = insn.jtbl_addr + case_index * 4;
-    uint32_t target_addr;
+    uint32_t target_addr = 0;
 
     if (rodata_vaddr <= case_addr && case_addr < rodata_vaddr + rodata_section_len) {
         target_addr = read_u32_be(rodata_section + (case_addr - rodata_vaddr));
@@ -763,13 +763,10 @@ void pass1(void) {
                 // something
                 // addu    t3,t3,gp
                 // jr      t3
-
-            
                 if (i >= 7 && rodata_section != NULL) {
                     bool is_pic =
                         (insns[i - 1].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_addu) &&
                         (insns[i - 1].instruction.GetO32_rt() == rabbitizer::Registers::Cpu::GprO32::GPR_O32_gp);
-
                     bool has_nop =
                         insns[i - is_pic - 1].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_nop;
                     bool has_extra = insns[i - is_pic - has_nop - 5].instruction.getUniqueId() !=
@@ -782,7 +779,6 @@ void pass1(void) {
 
                     if ((insns[lw].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_lw) &&
                         (insns[lw].linked_insn != -1)) {
-             
                         int sltiu_index = -1;
                         int andi_index = -1;
                         uint32_t addu_index = lw - 1;
@@ -875,8 +871,8 @@ void pass1(void) {
                                     num_cases = 8;
                                 }
                             }
-                            // special case in 6.2 edgcpfe where the initial sltiu is in another basic block
                         } else if (i == 34323) {
+                            // special case in 6.2 edgcpfe where the initial sltiu is in another basic block
                             if ((lw == 34321) && (addu_index == 34320)) {
                                 // few extra checks to try to ensure we are in 6.2 edgcpfe
                                 if ((insns[lw].instruction.getRaw() == 0x8C386724) &&
@@ -1068,6 +1064,7 @@ void pass1(void) {
                 insns[j].patchInstruction(rabbitizer::InstrId::UniqueId::cpu_nop);
             }
         }
+
         if (i == 238541) {
             // Work around a bug in 6.2 edgcpfe that causes 5.3 uopt to crash.
 
@@ -1077,16 +1074,16 @@ void pass1(void) {
             // to be set for Ada translation units, it doesn't affect 7.1 nor 6.2
 
             // orig 6.2
-            // addiu     $a0, $zero, 0x18   (Ucvt)
-            // move      $a1, $zero
-            // lw        $t9, %call16(ucw_write)($gp)
-            // addiu       $a2, $zero, 0x2
-            // jalr        $t9  (UB: third argument is omitted)
+            // addiu   $a0, $zero, 0x18   (Ucvt)
+            // move    $a1, $zero
+            // lw      $t9, %call16(ucw_write)($gp)
+            // addiu   $a2, $zero, 0x2
+            // jalr    $t9  (UB: third argument is omitted)
             // nop
 
             // patched
-            // jalr        $t9
-            // move      $a3, $zero  (Set the third argument (overflow attribute) to zero)
+            // jalr    $t9
+            // move    $a3, $zero  (Set the third argument (overflow attribute) to zero)
             if (insn.instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_nop) {
                 // Extra checks to try to ensure we are in 6.2 edgcpfe
                 if ((insns[i + 1].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_lw &&
