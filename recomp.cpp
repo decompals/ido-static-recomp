@@ -872,7 +872,7 @@ void pass1(void) {
                                 }
                             }
                         } else if (i == 34323) {
-                            // special case in 6.2 edgcpfe where the initial sltiu is in another basic block
+                            // Special case in 6.2 edgcpfe where the initial sltiu is in another basic block
                             if ((lw == 34321) && (addu_index == 34320)) {
                                 // few extra checks to try to ensure we are in 6.2 edgcpfe
                                 if ((insns[lw].instruction.getRaw() == 0x8C386724) &&
