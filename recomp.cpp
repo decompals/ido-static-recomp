@@ -1064,6 +1064,40 @@ void pass1(void) {
                 insns[j].patchInstruction(rabbitizer::InstrId::UniqueId::cpu_nop);
             }
         }
+
+        if (i == 238541) {
+            // Work around a bug in 6.2 edgcpfe that causes 5.3 uopt to crash.
+
+            // This variadic ucw_write call for Ucvt omits its third argument (the
+            // overflow attribute), resulting in undefined behavior and reusing
+            // the "stale value" in $a3. Note that 5.3 uopt only allows this attribute
+            // to be set for Ada translation units, it doesn't affect 7.1 nor 6.2
+
+            // orig 6.2
+            // addiu   $a0, $zero, 0x18   (Ucvt)
+            // move    $a1, $zero
+            // lw      $t9, %call16(ucw_write)($gp)
+            // addiu   $a2, $zero, 0x2
+            // jalr    $t9  (UB: third argument is omitted)
+            // nop
+
+            // patched
+            // jalr    $t9
+            // move    $a3, $zero  (Set the third argument (overflow attribute) to zero)
+            if (insn.instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_nop) {
+                // Extra checks to try to ensure we are in 6.2 edgcpfe
+                if ((insns[i + 1].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_lw &&
+                     insns[i + 1].instruction.GetO32_rt() == rabbitizer::Registers::Cpu::GprO32::GPR_O32_gp) &&
+                    (insns[i + 2].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_lw &&
+                     insns[i + 2].instruction.GetO32_rt() == rabbitizer::Registers::Cpu::GprO32::GPR_O32_ra) &&
+                    (insns[i + 3].instruction.getUniqueId() == rabbitizer::InstrId::UniqueId::cpu_lw &&
+                     insns[i + 3].instruction.GetO32_rt() == rabbitizer::Registers::Cpu::GprO32::GPR_O32_s0)) {
+                    insns[i].patched = true;
+                    // move a3, zero
+                    insns[i].instruction = rabbitizer::InstructionCpu(0x0003825, insns[i].instruction.getVram());
+                }
+            }
+        }
     }
 }
 
